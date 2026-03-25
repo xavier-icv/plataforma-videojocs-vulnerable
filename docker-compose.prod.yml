@@ -1,0 +1,113 @@
+# ============================================================
+# docker-compose.prod.yml — Entorn de PRODUCCIÓ
+# ============================================================
+# Diferències respecte al docker-compose.yml de dev:
+#
+#   · El codi NO es munta com a volum (es copia a la imatge al build)
+#   · Variables d'entorn llegides de secrets, no d'un .env local
+#   · Logs limitats per evitar omplir el disc
+#   · Reinici automàtic sempre actiu
+#   · Puerto 3306 de MariaDB NO exposat
+#
+# Ús (des del servidor de producció o self-hosted runner):
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml down
+#
+# Les variables d'entorn han d'existir al sistema o a un .env
+# al servidor (mai al repositori git!)
+# ============================================================
+
+services:
+
+  nginx:
+    build:
+      context: ./nginx
+      # En producció podríem afegir: target: production (multi-stage)
+    container_name: arcade-nginx-prod
+    image: arcade-nginx:latest    # Nom de la imatge local construïda
+    ports:
+      - "80:80"
+      # Quan hi hagi SSL: - "443:443"
+    volumes:
+      # Els estàtics es copien a la imatge en el build (no muntem)
+      # Però mantenim un volum per als certificats SSL (futur)
+      # - certs-ssl:/etc/nginx/certs:ro
+      - ./app/static:/var/www/html/static:ro
+    networks:
+      - xarxa-frontend
+    depends_on:
+      - apache
+    restart: always              # En producció: sempre reiniciar
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"          # Màxim 10MB per fitxer de log
+        max-file: "3"            # Màxim 3 fitxers (30MB en total)
+
+  apache:
+    build:
+      context: ./apache
+    container_name: arcade-apache-prod
+    image: arcade-apache:latest
+    # NO muntem el codi com a volum: es copia al Dockerfile en el build
+    # D'aquesta manera la imatge és autocontinguda i reproduïble
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      # En producció, desactiva la visualització d'errors PHP
+      PHP_DISPLAY_ERRORS: "0"
+    networks:
+      - xarxa-frontend
+      - xarxa-backend
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mariadb:
+    image: mariadb:11.4
+    container_name: arcade-mariadb-prod
+    # En producció MAI exposem el port de la BD a l'exterior
+    volumes:
+      - dades-mariadb-prod:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      MARIADB_DATABASE:      ${DB_NAME}
+      MARIADB_USER:          ${DB_USER}
+      MARIADB_PASSWORD:      ${DB_PASS}
+    networks:
+      - xarxa-backend
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout:  5s
+      retries:  5
+      start_period: 45s
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  dades-mariadb-prod:
+    name: arcade-mariadb-data-prod
+
+networks:
+  xarxa-frontend:
+    name: arcade-frontend-prod
+    driver: bridge
+  xarxa-backend:
+    name: arcade-backend-prod
+    driver: bridge

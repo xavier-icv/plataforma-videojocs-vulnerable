@@ -1,0 +1,34 @@
+# Control de versions
+.git
+.gitignore
+.github
+
+# Documentació
+README.md
+docs/
+*.md
+
+# Fitxers de configuració local
+.env
+.env.local
+docker-compose*.yml
+
+# Node modules
+node_modules
+npm-debug.log
+
+# Logs i temporals
+*.log
+*.tmp
+.DS_Store
+
+# IDE
+.vscode
+.idea
+
+# Testing
+tests/
+.phpunit.result.cache
+
+# CI/CD
+.github/

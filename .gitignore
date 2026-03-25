@@ -1,0 +1,82 @@
+# Variables d'entorn i secrets
+.env
+.env.local
+.env.*.local
+*.env
+
+# Certificats SSL
+nginx/certs/*.crt
+nginx/certs/*.key
+nginx/certs/*.pem
+*.crt
+*.key
+*.pem
+
+# Volums Docker (dades persistents)
+db-data/
+mysql-data/
+postgres-data/
+
+# Backups
+backups/
+*.sql
+*.tar.gz
+*.zip
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Node modules (si uses npm/yarn)
+node_modules/
+npm-debug.log
+yarn.lock
+package-lock.json
+
+# Composer (si uses PHP Composer)
+vendor/
+composer.lock
+
+# IDE / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+*~
+.DS_Store
+Thumbs.db
+
+# Sistemes operatius
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Fitxers temporals
+*.tmp
+*.temp
+*.cache
+.sass-cache/
+.npm/
+.yarn/
+
+# Testing
+coverage/
+.nyc_output/
+phpunit.xml
+.phpunit.result.cache
+
+# Build artifacts
+dist/
+build/
+out/
+
+# Altres
+.dockerignore.bak
+docker-compose.override.yml

@@ -1,0 +1,92 @@
+# ============================================================
+# docker-compose.yml — Entorn de DESENVOLUPAMENT LOCAL
+# ============================================================
+# Arquitectura:
+#   Internet → [nginx:80] ──xarxa-frontend──> [apache:80]
+#                                                  │
+#                                           xarxa-backend
+#                                                  │
+#                                            [mariadb:3306]
+# ============================================================
+
+services:
+  # ----------------------------------------------------------
+  # NGINX — Reverse Proxy
+  # ----------------------------------------------------------
+  nginx:
+    build:
+      context: ./nginx
+    container_name: arcade-nginx
+    ports:
+      - '80:80'
+    volumes:
+      # Muntem només la carpeta d'estàtics (read-only)
+      - ./app/static:/var/www/html/app/static:ro
+    networks:
+      - xarxa-frontend
+    depends_on:
+      - apache
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # APACHE + PHP 8.3 — Servidor d'aplicació
+  # ----------------------------------------------------------
+  apache:
+    build:
+      context: ./apache
+    container_name: arcade-apache
+    volumes:
+      # Muntem tota la carpeta app/ dins /var/www/html/app/
+      - ./app:/var/www/html/app
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+    networks:
+      - xarxa-frontend
+      - xarxa-backend
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # MARIADB 11.4 — Base de dades
+  # ----------------------------------------------------------
+  mariadb:
+    image: mariadb:11.4
+    container_name: arcade-mariadb
+    # Descomenta per accedir amb DBeaver/TablePlus en dev:
+    # ports:
+    #   - "3306:3306"
+    volumes:
+      - dades-mariadb:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASS}
+    networks:
+      - xarxa-backend
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  dades-mariadb:
+    name: arcade-mariadb-data
+
+networks:
+  xarxa-frontend:
+    name: arcade-frontend
+    driver: bridge
+  xarxa-backend:
+    name: arcade-backend
+    driver: bridge
